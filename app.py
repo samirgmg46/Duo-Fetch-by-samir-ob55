@@ -19,10 +19,6 @@ AeSiV = b"6oyZDr22E3ychjM%"
 # BD / OB55 clientbp hosts (ggpolarbear DNS dead → ppmainecoonghj primary)
 CLIENT_HOSTS = [
     "https://clientbp.ppmainecoonghj.com",
-    "https://clientbp.ggblueshark.com",
-    "https://clientbp.ggwhitehawk.com",
-    "https://clientbp.ind.freefiremobile.com",
-    "https://clientbp.ggpolarbear.com",  # last fallback (often dead)
 ]
 
 JWT_URL = (
