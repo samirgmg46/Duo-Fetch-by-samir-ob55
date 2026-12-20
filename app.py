@@ -13,17 +13,51 @@ app = Flask(__name__)
 # --- Config ---
 GUEST_UID = os.environ.get("GUEST_UID", "8470822628")
 GUEST_PASSWORD = os.environ.get("GUEST_PASSWORD", "2906B383478AA1F8A8CCA20AB2EF20030E5965271AECC1616D64209DEB95676B")
-AeSkEy = b"Yg&tc%DEuh6%Zc^8"
-AeSiV = b"6oyZDr22E3ychjM%"
+AeSkEy = b'4>!?DMF*4U+:T$.4'
+AeSiV = b'tru1*eN!tIC.b}j~'
 
-# BD / OB55 clientbp hosts (ggpolarbear DNS dead → ppmainecoonghj primary)
+# BD / OB56 clientbp hosts (ggpolarbear DNS dead → ppmainecoonghj primary)
 CLIENT_HOSTS = [
-    "https://clientbp.ppmainecoonghj.com",
+    "https://clientbp.ppmainecoonghj.com"
 ]
 
 JWT_URL = (
     "https://jwt-gen-ob55-lilac.vercel.app/token"
 )
+
+
+# Samir Info API: used to resolve player nicknames from their UID.
+SAMIR_INFO_API = "https://samir-info-freefire.vercel.app/info"
+
+
+def fetch_player_nickname(uid):
+    """Return a player's nickname from the Samir Info API.
+
+    The API response stores the nickname at basic_info.nickname.
+    Return None when the API is unavailable or the profile has no nickname.
+    """
+    try:
+        response = requests.get(
+            SAMIR_INFO_API,
+            params={"uid": str(uid)},
+            timeout=12,
+        )
+        if response.status_code != 200:
+            return None
+        body = response.json()
+        basic_info = body.get("basic_info") or {}
+        nickname = basic_info.get("nickname")
+        if nickname is None:
+            return None
+        nickname = str(nickname).strip()
+        return nickname or None
+    except (requests.RequestException, ValueError, TypeError, AttributeError):
+        return None
+
+
+def resolve_nickname(uid):
+    nickname = fetch_player_nickname(uid)
+    return nickname if nickname else "N/A"
 
 
 def dec(d):
@@ -65,7 +99,7 @@ def format_uid_with_fire(uid):
 def fetch_jwt_token():
     url = f"{JWT_URL}?uid={GUEST_UID}&password={GUEST_PASSWORD}"
     try:
-        r = requests.get(url, timeout=12)
+        r = requests.get(url, timeout=20)
         if r.status_code != 200:
             return None
         try:
@@ -83,10 +117,10 @@ def post_special_friend(jwt, payload):
     headers = {
         "Authorization": f"Bearer {jwt}",
         "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 13; Pixel 6 Build/TQ3A)",
+        "User-Agent": "Dalvik/2.1.0 (Linux; U; Android 12; SM-G998B Build/SP1A.210812.016)",
         "X-Unity-Version": "2018.4.12f1",
         "X-GA": "v1 1",
-        "ReleaseVersion": "OB55",
+        "ReleaseVersion": "OB66",
         "Accept-Encoding": "gzip",
         "Connection": "Keep-Alive",
     }
@@ -111,7 +145,7 @@ def home():
     return jsonify(
         {
             "status": "Online",
-            "version": "OB55",
+            "version": "OB56",
             "region": "BD",
             "endpoint": "GetSpecialFriendList",
             "developer": "SAMIR",
@@ -124,6 +158,9 @@ def get_duo():
     uid = request.args.get("uid")
     if not uid or not str(uid).isdigit():
         return jsonify({"error": "Invalid UID"}), 400
+
+    # Resolve the requested player's nickname even when no duo is found.
+    player_nickname = resolve_nickname(uid)
 
     jwt = fetch_jwt_token()
     if not jwt:
@@ -138,19 +175,24 @@ def get_duo():
         response_pb.ParseFromString(decrypted)
 
         if not response_pb.HasField("duo_info"):
-            return (
-                jsonify(
-                    {
-                        "success": False,
-                        "message": "No Duo Found",
-                        "host": used_host,
-                        "developer": "Samir",
-                    }
-                ),
-                404,
-            )
+            return jsonify(
+                {
+                    "success": False,
+                    "message": "This nickname doesn't have any duo.",
+                    "data": {
+                        "uid": str(uid),
+                        "nickname": player_nickname,
+                        "duo": None,
+                    },
+                    "host": used_host,
+                    "developer": "Samir",
+                }
+            ), 404
 
         duo = response_pb.duo_info
+        partner_uid = str(duo.partner_uid)
+        partner_nickname = resolve_nickname(partner_uid)
+
         score = duo.score
         if score < 101:
             lvl = 1
@@ -169,8 +211,11 @@ def get_duo():
             {
                 "success": True,
                 "data": {
-                    "partner_uid": format_uid_with_fire(duo.partner_uid),
-                    "partner_uid_raw": str(duo.partner_uid),
+                    "uid": str(uid),
+                    "nickname": player_nickname,
+                    "partner_uid": format_uid_with_fire(partner_uid),
+                    "partner_uid_raw": partner_uid,
+                    "partner_nickname": partner_nickname,
                     "intimacy_score": score,
                     "duo_level": f"Level {lvl}",
                     "days_active": f"{duo.days_active} Days",
