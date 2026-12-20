@@ -147,7 +147,7 @@ def home():
             "status": "Online",
             "version": "OB56",
             "region": "BD",
-            "endpoint": "GetSpecialFriendList",
+            "endpoint": "/duo?uid=3180550250",
             "developer": "SAMIR",
         }
     )
