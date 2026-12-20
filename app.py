@@ -147,7 +147,7 @@ def home():
             "status": "Online",
             "version": "OB56",
             "region": "BD",
-            "endpoint": "/duo?uid=3180550250",
+            "endpoint": "GetSpecialFriendList",
             "developer": "SAMIR",
         }
     )
@@ -178,7 +178,7 @@ def get_duo():
             return jsonify(
                 {
                     "success": False,
-                    "message": "This nickname doesn't have any duo.",
+                    "message": f"This {player_nickname} doesn't contains any duo.",
                     "data": {
                         "uid": str(uid),
                         "nickname": player_nickname,
